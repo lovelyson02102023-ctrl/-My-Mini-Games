@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Game Hub</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:linear-gradient(135deg,#10162f,#25204a);color:#fff;min-height:100vh;padding:18px}
+header{text-align:center;margin:10px auto 22px}h1{margin:0;font-size:30px;color:#ffe66d}header p{color:#c8c9df}
+nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:18px}
+button{border:0;border-radius:12px;padding:11px 15px;background:#6557d9;color:white;font-weight:bold;font-size:15px;cursor:pointer}
+button:active{transform:scale(.97)}button.secondary{background:#3b4268}
+.panel{display:none;max-width:600px;margin:auto;background:#1b2140;border:1px solid #424b7a;border-radius:20px;padding:20px;box-shadow:0 12px 35px #0005}
+.panel.active{display:block}h2{margin-top:0;color:#ffe66d}.muted{color:#c5c9e8}.score{font-size:20px;color:#7cf5c8;font-weight:bold}
+#tapArea{height:260px;background:#10162f;border-radius:16px;position:relative;overflow:hidden;margin-top:15px}
+#target{position:absolute;width:55px;height:55px;border-radius:50%;background:#ff6b6b;display:none;box-shadow:0 0 18px #ff6b6b}
+input{padding:12px;border-radius:10px;border:1px solid #7780ad;background:#10162f;color:white;font-size:17px;width:130px}
+#memory{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:15px}
+.tile{height:65px;background:#3d4780;font-size:26px;border-radius:12px;display:grid;place-items:center;cursor:pointer}
+#arena{height:290px;background:#10162f;border-radius:16px;position:relative;overflow:hidden;margin:14px 0;touch-action: none}
+#player{position:absolute;bottom:12px;left:calc(50% - 22px);width:44px;height:44px;border-radius:10px;background:#65e6bd}
+.fall{position:absolute;top:-28px;width:30px;height:30px;background:#ff6b6b;border-radius:7px}
+.choice{font-size:40px;margin:8px}
+footer{text-align:center;color:#9da4cb;font-size:12px;margin:25px}
+</style>
+</head>
+<body>
+<header><h1>🎮 MINI GAME HUB</h1><p>5 original mini-games — choose one and play!</p></header>
+<nav>
+<button onclick="show('tap')">⚡ Quick Tap</button>
+<button onclick="show('guess')">🔢 Number Ninja</button>
+<button onclick="show('memory')">🧠 Memory Flip</button>
+<button onclick="show('dodge')">🚀 Dodge Dash</button>
+<button onclick="show('rps')">✊ Rock Paper Scissors</button>
+</nav>
+
+<section id="tap" class="panel active">
+<h2>⚡ Quick Tap Challenge</h2><p class="muted">Tap the red circle as many times as you can in 15 seconds.</p>
+<div class="score">Score: <span id="tapScore">0</span> | Time: <span id="tapTime">15</span>s</div>
+<button onclick="startTap()">Start game</button><div id="tapArea"><div id="target" onclick="hitTarget()"></div></div>
+<p id="tapMsg" class="muted">Press Start when ready.</p>
+</section>
+
+<section id="guess" class="panel">
+<h2>🔢 Number Ninja</h2><p class="muted">I'm thinking of a number from 1 to 50. Can you find it in 7 tries?</p>
+<input id="guessInput" type="number" min="1" max="50" placeholder="1–50"><button onclick="makeGuess()">Guess</button>
+<p id="guessMsg">Your mission starts now.</p><p class="score">Tries left: <span id="tries">7</span></p><button class="secondary" onclick="resetGuess()">New number</button>
+</section>
+
+<section id="memory" class="panel">
+<h2>🧠 Memory Flip</h2><p class="muted">Find all matching emoji pairs. Remember where they hide!</p>
+<p class="score">Moves: <span id="moves">0</span> | Pairs: <span id="pairs">0</span>/8</p>
+<div id="memoryGrid"></div><button class="secondary" onclick="newMemory()">Restart</button>
+</section>
+
+<section id="dodge" class="panel">
+<h2>🚀 Dodge Dash</h2><p class="muted">Move the green square left and right. Avoid the falling red blocks.</p>
+<p class="score">Score: <span id="dodgeScore">0</span> | Best: <span id="best">0</span></p>
+<button onclick="startDodge()">Start / Restart</button>
+<div id="arena"><div id="player"></div></div>
+<div style="display:flex;justify-content:center;gap:18px"><button onpointerdown="movePlayer(-1)">⬅ LEFT</button><button onpointerdown="movePlayer(1)">RIGHT ➡</button></div>
+<p id="dodgeMsg" class="muted">Use the buttons or arrow keys.</p>
+</section>
+
+<section id="rps" class="panel">
+<h2>✊ Rock Paper Scissors</h2><p class="muted">Beat the computer. First to 5 points wins!</p>
+<p class="score">You: <span id="you">0</span> | Computer: <span id="cpu">0</span></p>
+<div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap">
+<button class="choice" onclick="playRps('✊')">✊</button><button class="choice" onclick="playRps('✋')">✋</button><button class="choice" onclick="playRps('✌️')">✌️</button>
+</div><h3 id="rpsMsg">Choose your move!</h3><button class="secondary" onclick="resetRps()">Reset match</button>
+</section>
+<footer>Made for fun • Works offline • One HTML file</footer>
+
+<script>
+function show(id){document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');if(id!=='dodge')stopDodge();}
+
+// Game 1: Quick Tap
+let tapScore=0,tapTimer=null,tapLeft=15;
+function placeTarget(){let a=document.getElementById('tapArea'),t=document.getElementById('target');t.style.left=Math.random()*(a.clientWidth-60)+'px';t.style.top=Math.random()*(a.clientHeight-60)+'px';t.style.display='block'}
+function startTap(){clearInterval(tapTimer);tapScore=0;tapLeft=15;document.getElementById('tapScore').textContent=0;document.getElementById('tapTime').textContent=15;document.getElementById('tapMsg').textContent='Go!';placeTarget();tapTimer=setInterval(()=>{tapLeft--;document.getElementById('tapTime').textContent=tapLeft;if(tapLeft<=0){clearInterval(tapTimer);document.getElementById('target').style.display='none';document.getElementById('tapMsg').textContent='Time up! You scored '+tapScore+'.';}},1000)}
+function hitTarget(){if(tapLeft<=0)return;tapScore++;document.getElementById('tapScore').textContent=tapScore;placeTarget()}
+
+// Game 2: Number Ninja
+let secret=0,left=7;
+function resetGuess(){secret=1+Math.floor(Math.random()*50);left=7;document.getElementById('tries').textContent=left;document.getElementById('guessMsg').textContent='New number picked. Good luck!';document.getElementById('guessInput').value=''}
+function makeGuess(){let n=Number(document.getElementById('guessInput').value),m=document.getElementById('guessMsg');if(!n||n<1||n>50){m.textContent='Enter a number from 1 to 50.';return}if(left<=0)return;left--;document.getElementById('tries').textContent=left;if(n===secret){m.textContent='🎉 Correct! You are a Number Ninja!';left=0;document.getElementById('tries').textContent=0}else if(left===0)m.textContent='Out of tries! The number was '+secret+'. Tap New number.';else m.textContent=n<secret?'Too low! Try a bigger number.':'Too high! Try a smaller number.'}
+resetGuess();
+
+// Game 3: Memory Flip
+const emojis=['🐼','🍕','🚀','🐸','⚽','🍩','🦊','🎧'];let deck=[],first=null,lock=false,moves=0,pairs=0;
+function newMemory(){deck=[...emojis,...emojis].sort(()=>Math.random()-.5);first=null;lock=false;moves=0;pairs=0;document.getElementById('moves').textContent=0;document.getElementById('pairs').textContent=0;let g=document.getElementById('memoryGrid');g.id='memory';g.innerHTML='';deck.forEach((e,i)=>{let b=document.createElement('button');b.className='tile';b.textContent='❔';b.dataset.i=i;b.onclick=()=>flip(b,e);g.appendChild(b)})}
+function flip(b,e){if(lock||b.textContent!=='❔')return;b.textContent=e;if(!first){first=b;return}moves++;document.getElementById('moves').textContent=moves;if(first.textContent===b.textContent){pairs++;document.getElementById('pairs').textContent=pairs;first=null;if(pairs===8)setTimeout(()=>alert('Amazing! All pairs found in '+moves+' moves.'),200)}else{lock=true;let old=first;first=null;setTimeout(()=>{old.textContent='❔';b.textContent='❔';lock=false},750)}}
+newMemory();
+
+// Game 4: Dodge Dash
+let dodgeLoop=null,dodgeScore=0,playerX=0,blocks=[],dodgeRunning=false;
+function movePlayer(dir){let arena=document.getElementById('arena');playerX=Math.max(0,Math.min(arena.clientWidth-44,playerX+dir*28));document.getElementById('player').style.left=playerX+'px'}
+function startDodge(){stopDodge();let arena=document.getElementById('arena');arena.querySelectorAll('.fall').forEach(x=>x.remove());blocks=[];dodgeScore=0;playerX=arena.clientWidth/2-22;document.getElementById('player').style.left=playerX+'px';document.getElementById('dodgeScore').textContent=0;document.getElementById('dodgeMsg').textContent='Dodge the blocks!';dodgeRunning=true;dodgeLoop=setInterval(tickDodge,35)}
+function tickDodge(){let arena=document.getElementById('arena'),p=document.getElementById('player');if(Math.random()<.035){let el=document.createElement('div');el.className='fall';el.style.left=Math.random()*(arena.clientWidth-30)+'px';arena.appendChild(el);blocks.push({el,y:-30})}
+blocks.forEach((b,i)=>{b.y+=3.2;b.el.style.top=b.y+'px';let bx=parseFloat(b.el.style.left);if(b.y>arena.clientHeight){b.el.remove();blocks.splice(i,1);dodgeScore++;document.getElementById('dodgeScore').textContent=dodgeScore;document.getElementById('best').textContent=Math.max(Number(document.getElementById('best').textContent)||0,dodgeScore)}else if(b.y+30>arena.clientHeight-56&&b.y<arena.clientHeight-10&&bx<playerX+44&&bx+30>playerX){stopDodge();document.getElementById('dodgeMsg').textContent='💥 Game over! Your score: '+dodgeScore+'. Try again!'}})}
+function stopDodge(){if(dodgeLoop)clearInterval(dodgeLoop);dodgeLoop=null;dodgeRunning=false}
+document.addEventListener('keydown',e=>{if(document.getElementById('dodge').classList.contains('active')){if(e.key==='ArrowLeft')movePlayer(-1);if(e.key==='ArrowRight')movePlayer(1)}});
+
+// Game 5: Rock Paper Scissors
+let ys=0,cs=0;function resetRps(){ys=0;cs=0;document.getElementById('you').textContent=0;document.getElementById('cpu').textContent=0;document.getElementById('rpsMsg').textContent='Choose your move!'}
+function playRps(me){if(ys>=5||cs>=5)return;let opts=['✊','✋','✌️'],cpu=opts[Math.floor(Math.random()*3)],msg='You: '+me+' — Computer: '+cpu+'. ';if(me===cpu)msg+='Draw!';else if((me==='✊'&&cpu==='✌️')||(me==='✋'&&cpu==='✊')||(me==='✌️'&&cpu==='✋')){ys++;msg+='You win this round!'}else{cs++;msg+='Computer wins this round!'}document.getElementById('you').textContent=ys;document.getElementById('cpu').textContent=cs;if(ys===5)msg+=' 🏆 You won the match!';if(cs===5)msg+=' Computer won the match!';document.getElementById('rpsMsg').textContent=msg}
+</script>
+</body>
+</html>
